@@ -1,0 +1,43 @@
+name: E2E tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+
+      - name: Install app dependencies
+        run: npm ci
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - name: Install Chromium and its system dependencies
+        working-directory: mvpssi-e2e-tests
+        run: mvn -B -q test-compile exec:java -Dexec.mainClass=com.microsoft.playwright.CLI -Dexec.classpathScope=test -Dexec.args="install --with-deps chromium"
+
+      - name: Run E2E tests (the tests start the app themselves)
+        working-directory: mvpssi-e2e-tests
+        run: mvn -B test
+
+      - name: Upload traces and server log of failed tests
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-traces
+          path: |
+            mvpssi-e2e-tests/target/traces/
+            mvpssi-e2e-tests/target/server.log
+          if-no-files-found: ignore
